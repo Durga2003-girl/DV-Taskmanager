@@ -4,19 +4,13 @@ import { LoginPage } from './pages/LoginPage';
 import { SignUpPage } from './pages/SignUpPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { TaskDetailsPage } from './pages/TaskDetailsPage';
-import { isAuthenticated } from './lib/auth';
+import { supabase } from './lib/supabase';
 
 function App() {
   const [currentPage, setCurrentPage] = useState('home');
   const [taskId, setTaskId] = useState<string>();
 
   const handleNavigate = (page: string, id?: string) => {
-    if (page === 'dashboard' || page === 'taskDetails') {
-      if (!isAuthenticated()) {
-        setCurrentPage('login');
-        return;
-      }
-    }
     setCurrentPage(page);
     if (id) {
       setTaskId(id);
@@ -24,9 +18,20 @@ function App() {
   };
 
   useEffect(() => {
-    if ((currentPage === 'dashboard' || currentPage === 'taskDetails') && !isAuthenticated()) {
-      setCurrentPage('login');
-    }
+    supabase.auth.onAuthStateChange((event, session) => {
+      if (!session && (currentPage === 'dashboard' || currentPage === 'taskDetails')) {
+        setCurrentPage('login');
+      }
+    });
+
+    const checkAuth = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session && (currentPage === 'dashboard' || currentPage === 'taskDetails')) {
+        setCurrentPage('login');
+      }
+    };
+
+    checkAuth();
   }, [currentPage]);
 
   return (

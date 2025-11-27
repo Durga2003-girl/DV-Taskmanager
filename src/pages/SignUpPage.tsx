@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { validateEmailDomain, getEmailDomainError, hashPassword, setCurrentUser } from '../lib/auth';
+import { validateEmailDomain, getEmailDomainError } from '../lib/auth';
 
 interface SignUpPageProps {
   onNavigate: (page: string) => void;
@@ -29,45 +29,29 @@ export function SignUpPage({ onNavigate }: SignUpPageProps) {
     setIsLoading(true);
 
     try {
-      const { data: existingUser } = await supabase
-        .from('users')
-        .select('email')
-        .eq('email', email.toLowerCase())
-        .maybeSingle();
-
-      if (existingUser) {
-        setGeneralError('An account with this email already exists.');
-        setIsLoading(false);
-        return;
-      }
-
-      const passwordHash = await hashPassword(password);
-
-      const { data: newUser, error } = await supabase
-        .from('users')
-        .insert([
-          {
-            email: email.toLowerCase(),
+      const { data, error } = await supabase.auth.signUp({
+        email: email.toLowerCase(),
+        password,
+        options: {
+          data: {
             name: name.trim(),
-            password_hash: passwordHash,
           },
-        ])
-        .select('id, email, name')
-        .single();
-
-      if (error) {
-        setGeneralError('Failed to create account. Please try again.');
-        setIsLoading(false);
-        return;
-      }
-
-      setCurrentUser({
-        id: newUser.id,
-        email: newUser.email,
-        name: newUser.name,
+        },
       });
 
-      onNavigate('dashboard');
+      if (error) {
+        setGeneralError(error.message || 'Failed to create account. Please try again.');
+        setIsLoading(false);
+        return;
+      }
+
+      if (data.user) {
+        localStorage.setItem('user', JSON.stringify({
+          name: name.trim(),
+          email: email.toLowerCase()
+        }));
+        onNavigate('dashboard');
+      }
     } catch (error) {
       setGeneralError('An unexpected error occurred. Please try again.');
       setIsLoading(false);

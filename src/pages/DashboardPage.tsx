@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Bell, Settings, Users, Calendar, CheckSquare, MoreVertical, ChevronDown } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { Bell, Settings, Users, Calendar, CheckSquare, MoreVertical } from 'lucide-react';
 
 interface Task {
   id: string;
@@ -23,6 +23,30 @@ interface DashboardPageProps {
 }
 
 export function DashboardPage({ onNavigate }: DashboardPageProps) {
+  const [currentUserData, setCurrentUserData] = useState<{ name: string; email: string } | null>(null);
+  const [userStatus, setUserStatus] = useState<'available' | 'busy' | 'overloaded'>('available');
+
+  useEffect(() => {
+    const userStr = localStorage.getItem('user');
+    if (!userStr) {
+      onNavigate('login');
+      return;
+    }
+    try {
+      setCurrentUserData(JSON.parse(userStr));
+    } catch {
+      onNavigate('login');
+    }
+
+    const handleVisibilityChange = () => {
+      const online = !document.hidden;
+      setUserStatus(online ? 'available' : 'busy');
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', handleVisibilityChange);
+  }, [onNavigate]);
+
   const [tasks, setTasks] = useState<Task[]>([
     {
       id: '1',
@@ -62,12 +86,18 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
     },
   ]);
 
-  const [employees] = useState<Employee[]>([
+  const employees: Employee[] = [
+    ...(currentUserData ? [{
+      id: '0',
+      name: currentUserData.name,
+      status: userStatus,
+      nextFree: userStatus === 'available' ? 'Now' : 'Busy'
+    }] : []),
     { id: '1', name: 'Sarah Chen', status: 'available', nextFree: 'Now' },
     { id: '2', name: 'Michael Johnson', status: 'busy', nextFree: 'In 2 hours' },
     { id: '3', name: 'Emma Rodriguez', status: 'overloaded', nextFree: 'Tomorrow 10am' },
     { id: '4', name: 'James Wilson', status: 'available', nextFree: 'Now' },
-  ]);
+  ];
 
   const [newTask, setNewTask] = useState({
     title: '',
@@ -178,8 +208,8 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
           <h2 className="text-3xl font-[800] text-[#1A1A1A]">Dashboard</h2>
           <div className="flex items-center gap-6">
             <Bell size={24} className="text-[#6D6D6D] cursor-pointer hover:text-[#004CFF] transition-colors" />
-            <div className="w-10 h-10 rounded-full bg-[#004CFF] text-white flex items-center justify-center font-[700] cursor-pointer">
-              U
+            <div className="w-10 h-10 rounded-full bg-[#004CFF] text-white flex items-center justify-center font-[700] cursor-pointer" title={currentUserData?.name || 'User'}>
+              {currentUserData ? getEmployeeInitials(currentUserData.name) : 'U'}
             </div>
           </div>
         </div>

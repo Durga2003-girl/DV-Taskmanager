@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { validateEmailDomain, getEmailDomainError, hashPassword, setCurrentUser } from '../lib/auth';
+import { validateEmailDomain, getEmailDomainError } from '../lib/auth';
 
 interface LoginPageProps {
   onNavigate: (page: string) => void;
@@ -28,32 +28,25 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
     setIsLoading(true);
 
     try {
-      const passwordHash = await hashPassword(password);
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email.toLowerCase(),
+        password,
+      });
 
-      const { data: user, error } = await supabase
-        .from('users')
-        .select('id, email, name, password_hash')
-        .eq('email', email.toLowerCase())
-        .maybeSingle();
-
-      if (!user || user.password_hash !== passwordHash) {
-        setGeneralError('Invalid email or password.');
+      if (error) {
+        setGeneralError('Invalid credentials or email not registered.');
         setIsLoading(false);
         return;
       }
 
-      await supabase
-        .from('users')
-        .update({ last_login: new Date().toISOString() })
-        .eq('id', user.id);
-
-      setCurrentUser({
-        id: user.id,
-        email: user.email,
-        name: user.name,
-      });
-
-      onNavigate('dashboard');
+      if (data.user) {
+        const userName = data.user.user_metadata?.name || 'User';
+        localStorage.setItem('user', JSON.stringify({
+          name: userName,
+          email: email.toLowerCase()
+        }));
+        onNavigate('dashboard');
+      }
     } catch (error) {
       setGeneralError('An unexpected error occurred. Please try again.');
       setIsLoading(false);
