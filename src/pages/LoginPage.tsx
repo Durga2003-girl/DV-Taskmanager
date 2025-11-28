@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { validateEmailDomain, getEmailDomainError } from '../lib/auth';
+import { createOrUpdateUserProfile } from '../lib/database';
 
 interface LoginPageProps {
   onNavigate: (page: string) => void;
@@ -41,6 +42,7 @@ export function LoginPage({ onNavigate }: LoginPageProps) {
 
       if (data.user) {
         const userName = data.user.user_metadata?.name || 'User';
+        await createOrUpdateUserProfile(data.user.id, userName, email.toLowerCase());
         localStorage.setItem('user', JSON.stringify({
           name: userName,
           email: email.toLowerCase()
